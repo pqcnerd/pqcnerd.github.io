@@ -1,48 +1,121 @@
 <!DOCTYPE html>
+<!--EYE
+
+                .__>*{=@@{{{=&&*;__.
+            ._*@*!!=!======;=;=;=;={}<_.
+         ._{!!=!====;=;=;^{}}{{{{}^::::{;_
+       .;@!!!========{]}}|[]]&#[{*&[){{|:{|;
+      _@!!========}[@****{$$##[&@]%*#_)<{;~{|,
+     {!=!========[{|?]]&&;&&&&{$@$[_%$&]!=[|~~;
+    {!==;=;=;=;=)]&@&?$$%$][[)$##&$$&?%&]}{/|~|;
+   |!==;=;=;=;=>@###@[_#$#%$}"`   ")%@]@[!*[;|-|;
+   {==;;;;;;;;}{&]%]@$#&[#$`:@@&;    ]{@){%[;}|||
+  !==;;;;;;;;;|!![{&[$[@#[[  "?"      &%]!*|[^;-|;
+  |=;;:;:;:;:;|!}@##*\@&/@}       *  :%}[})==}!~~!
+  !=;:;:;:;:;:;!!]$#^^%%}##%_      ._{/#[{/{}|:-|!
+   {;;::::::::~|{!!!}@**[#*[%%;*&<{${&{]!@},{|,-|
+   /=::::::~:~:~|]!!}$#*&][];?@@;{]?{&[){{=;',-|!
+    |;~:~~~~~~~~~|""}|>{!&?**&(/#@*\!!![=;^`,-||
+     ^:~~~~~~-~-~-~|!|?!!!&("{!!!&:|{}}!~!:,|||
+      '|~~------------:""";;};?^?);;^^':,,|||'
+        '|~-~------,-,-,,,,::'''.::.,,,,!||^`
+          '|||,-,,,,.,.,.,.,.,.,.,,,,!|||'
+             '||||!|!,,,,,,,,,,!!|||||'`
+                 ''|||||;|||;||||''`
+
+  The zeroth eye: luhit-fobur, from seed 00.
+
+  You are reading the source, so you get the picture before anyone else.
+  On every visit the page makes up an ML-KEM-768 key pair and draws the
+  eye out of SHAKE256(public key). Everything that does so is in
+  /assets/js, unminified and hand-written. Start with seed.js and eye.js.
+
+-->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Mark Mu</title>
-    <meta name="description" content="Mark Mu: Gradatim and Voracity Labs." />
+    <meta name="description" content="Mark Mu, cryptographer. An eye drawn from a post-quantum key your browser has just made up, and some clouds." />
+    <meta name="theme-color" content="#0b1e9c" />
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/assets/css/style.css" />
+    <link rel="preload" href="/assets/fonts/plex-mono-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/assets/css/site.css" />
+    <script>document.documentElement.classList.add('js');</script>
+    <script type="module" src="/assets/js/main.js"></script>
   </head>
   <body>
-    <main class="page">
-      <header class="intro">
-        <p class="handle">pqcnerd</p>
-        <h1>Mark Mu</h1>
-        <p class="lede">What I'm working on.</p>
-      </header>
+    <canvas id="field" aria-hidden="true"></canvas>
 
-      <section aria-labelledby="work-heading">
-        <h2 class="label" id="work-heading">Work</h2>
-        <ul class="projects">
-          <li>
-            <a class="project" href="/gradatim/">
-              <img class="mark" src="/assets/gradatim.jpg" alt="" width="44" height="44" />
-              <span>
-                <span class="name">Gradatim</span>
-                <span class="desc">Personal project</span>
-              </span>
-              <span class="arrow" aria-hidden="true">→</span>
-            </a>
-          </li>
-          <li>
-            <a class="project" href="/voracity-labs/">
-              <span class="mark mark-mono" aria-hidden="true">V</span>
-              <span>
-                <span class="name">Voracity Labs</span>
-                <span class="desc">Startup</span>
-              </span>
-              <span class="arrow" aria-hidden="true">→</span>
-            </a>
-          </li>
-        </ul>
+    <main id="sky">
+      <h1 class="sr-only">Mark Mu</h1>
+
+      <section class="cloud" id="who" data-open data-home="0.30 0.22">
+        <h2><button type="button" aria-expanded="true" aria-controls="who-more">Mark Mu</button></h2>
+        <div class="more" id="who-more">
+          <p>Cryptographer, mostly of the post-quantum kind: mathematics that is meant to still be standing after someone builds a large quantum computer. Nobody has yet. I like to be early.</p>
+          <p>University of Toronto, class of 2027, give or take a small error term.</p>
+        </div>
       </section>
 
-      <footer class="footer">© 2026 Mark Mu</footer>
+      <section class="cloud" id="family" data-home="0.84 0.07">
+        <h2><button type="button" aria-expanded="false" aria-controls="family-more">The family business</button></h2>
+        <div class="more" id="family-more">
+          <p>is lattices. My father is a post-quantum cryptographer. I looked into rebelling, but every alternative turned out to be an easier problem.</p>
+        </div>
+      </section>
+
+      <section class="cloud" id="weekends" data-home="0.74 0.66">
+        <h2><button type="button" aria-expanded="false" aria-controls="weekends-more">Weekends</button></h2>
+        <div class="more" id="weekends-more">
+          <p>I break other people’s cryptography for points, with <a href="https://uoftctf.org/">UofTCTF</a>, a team ranked in the world’s top twenty. It is legal. There is a scoreboard.</p>
+        </div>
+      </section>
+
+      <section class="cloud" id="works" data-home="0.30 0.80">
+        <h2><button type="button" aria-expanded="false" aria-controls="works-more">Unfinished things</button></h2>
+        <div class="more" id="works-more">
+          <p><a href="/gradatim/">Gradatim</a>, a personal project. The name is Latin for <i>step by step</i>, which is also the schedule.</p>
+          <p><a href="/voracity-labs/">Voracity Labs</a>, a startup. More when there is more.</p>
+        </div>
+      </section>
+
+      <section class="cloud roomy" id="eye" data-home="0.14 0.04">
+        <h2><button type="button" aria-expanded="false" aria-controls="eye-more">About the eye</button></h2>
+        <div class="more" id="eye-more">
+          <p>A moment ago your browser made up an ML-KEM-768 key pair: a real post-quantum key, grown from sixteen random bytes. The public half is 1184 bytes and begins <span class="num" data-eye="key">…</span>. Nothing is stored and it protects nothing. It exists to be looked at.</p>
+          <p>The eye is that key’s face. SHAKE256 of the public key decides its colours (<span data-eye="tints">…</span>), its pupil (<span data-eye="pupil">…</span>), its outline (<span data-eye="shape">…</span>) and its iris (<span data-eye="style">…</span>). Another key, another eye. This one is called <b data-eye="name">…</b>.</p>
+          <p>The iris is woven on a lattice, which the hash hands over as a bad basis: <span class="num" data-eye="bad">…</span>. The page reduces it in <span data-eye="steps">a few</span> steps to <span class="num" data-eye="good">…</span>, and then every character in the iris solves a closest-vector problem to find its cell. In two dimensions that is easy. In 768 it is a career.</p>
+          <p>The key does work. The page sent a secret through it and both ends came out with <span class="num" data-eye="secret">…</span>.</p>
+          <p><button type="button" class="act" data-do="another">another key</button> <button type="button" class="act" data-do="keep">copy a link to this one</button></p>
+        </div>
+      </section>
+
+      <section class="cloud" id="made" data-home="0.93 0.36">
+        <h2><button type="button" aria-expanded="false" aria-controls="made-more">Who made this</button></h2>
+        <div class="more" id="made-more">
+          <p>An artificial intelligence, in one sitting. It was given a paragraph about me and asked to surprise me. It has never met me and has only my word that I exist.</p>
+          <p>The eye is neither its work nor mine. It comes from a key your browser made up on the way in, so this one is yours.</p>
+          <p>Nothing is imported: the hash, the lattice arithmetic and the renderer are all written out in <a href="https://github.com/pqcnerd/pqcnerd.github.io">the source</a>. The picture is made only of punctuation. Letters are for saying things.</p>
+        </div>
+      </section>
     </main>
+
+    <footer class="legend" id="legend">
+      <p><span class="fig">fig. 1</span> The face of a post-quantum key that did not exist a moment ago.</p>
+      <p class="which"><span data-eye="name">…</span>, grown from seed <span class="num" data-eye="short">…</span></p>
+      <p class="controls">
+        <button type="button" class="act" data-do="another">another</button>
+        <button type="button" class="act" data-do="keep">keep</button>
+        <button type="button" class="act" data-do="still" aria-pressed="false">hold still</button>
+      </p>
+    </footer>
+
+    <p class="almanac" id="almanac" aria-live="off"></p>
+    <p class="sr-only" role="status" id="status"></p>
+
+    <noscript>
+      <p class="noscript">There is usually an eye here. It is computed in JavaScript, which you have turned off, and it respects that. Everything else is above.</p>
+    </noscript>
   </body>
 </html>
