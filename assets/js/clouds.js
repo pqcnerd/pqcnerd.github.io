@@ -4,7 +4,8 @@
 // joined to a handful of circles with a smooth minimum, then pushed around
 // by drifting noise. Clouds that touch merge, because their fields do.
 // Only the rim is drawn; the inside is kept clear for words, and whatever
-// is behind a cloud is hidden by it.
+// is behind a cloud is hidden by it. No cloud may enter the circle it is
+// told to keep out of, which is where the eye is.
 
 import { SUB, SX, SY } from './ascii.js';
 import { TONE } from './eye.js';
@@ -48,9 +49,12 @@ export function makePuffs(seed) {
 
 export class Clouds {
   constructor() {
-    this.bodies = [];        // { x, y, w, h, puffs, seed } in px; (x, y, w, h) is the text box
+    this.bodies = [];        // { x, y, w, h, puffs } in px, where (x, y, w, h) is the text box; or a bare puff { cx, cy, r }
     this.pointer = null;     // { x, y } or null
     this.compact = false;    // thinner vapour, for narrow screens
+    this.keepOut = null;     // { x, y, r } or null
+    this.tone = TONE.CLOUD;
+    this.gain = 1;
     this._sd = new Float32Array(0);
   }
 
@@ -62,6 +66,19 @@ export class Clouds {
     sd.fill(1e6);
 
     for (const body of this.bodies) {
+      if (body.puffs === undefined) {
+        const { cx, cy, r } = body;
+        if (r < 1.5) continue;
+        const c0 = Math.max(0, Math.floor((cx - r - 30) / cw)), c1 = Math.min(cols, Math.ceil((cx + r + 30) / cw));
+        const r0 = Math.max(0, Math.floor((cy - r - 30) / ch)), r1 = Math.min(rows, Math.ceil((cy + r + 30) / ch));
+        for (let gy = r0; gy <= r1; gy++) {
+          for (let gx = c0; gx <= c1; gx++) {
+            const g = gy * gw + gx, d = Math.hypot(gx * cw - cx, gy * ch - cy) - r;
+            sd[g] = sd[g] > 1e5 ? d : smin(sd[g], d, 6);
+          }
+        }
+        continue;
+      }
       if (body.w < 2 || body.h < 2) continue;
       const padX = this.compact ? 24 : 20 + 0.04 * body.w, padY = 13 + 0.05 * body.h;
       const X = body.x - padX, Y = body.y - padY, W = body.w + 2 * padX, H = body.h + 2 * padY;
@@ -90,7 +107,7 @@ export class Clouds {
     }
 
     // Turbulence, and a dent where the pointer presses on the vapour.
-    const ptr = this.pointer;
+    const ptr = this.pointer, keep = this.keepOut;
     for (let gy = 0; gy < gh; gy++) {
       const y = gy * ch;
       for (let gx = 0; gx < gw; gx++) {
@@ -104,6 +121,7 @@ export class Clouds {
           const dx = x - ptr.x, dy = y - ptr.y;
           d += 15 * Math.exp(-(dx * dx + dy * dy) / 3600);
         }
+        if (keep) d = Math.max(d, keep.r - Math.hypot(x - keep.x, y - keep.y));
         sd[g] = d;
       }
     }
@@ -118,14 +136,14 @@ export class Clouds {
         const cell = row * cols + col, o = cell * SUB;
         if (Math.max(s00, s10, s01, s11) < -(band + 4 * tau)) {
           for (let k = 0; k < SUB; k++) lum[o + k] = 0;
-          tone[cell] = TONE.CLOUD;
+          tone[cell] = this.tone;
           continue;
         }
         // Light from the upper left: rims that face it are brighter.
         let nx = (s10 + s11 - s00 - s01) / cw, ny = (s01 + s11 - s00 - s10) / ch;
         const nl = Math.hypot(nx, ny) || 1;
         nx /= nl; ny /= nl;
-        const light = 0.62 + 0.38 * clamp(-(nx * 0.45 + ny * 0.89) * 1.2 + 0.3, 0, 1);
+        const light = this.gain * (0.62 + 0.38 * clamp(-(nx * 0.45 + ny * 0.89) * 1.2 + 0.3, 0, 1));
         let inside = false;
         for (let k = 0; k < SUB; k++) {
           const fx = SX[k & 1], fy = SY[k >> 1];
@@ -137,7 +155,7 @@ export class Clouds {
           }
           else if (d < 3) lum[o + k] *= d / 3;
         }
-        if (inside) tone[cell] = TONE.CLOUD;
+        if (inside) tone[cell] = this.tone;
       }
     }
   }

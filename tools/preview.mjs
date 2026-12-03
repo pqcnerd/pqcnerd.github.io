@@ -3,7 +3,7 @@
 // same modules that run on the page run here.
 //
 //   node tools/preview.mjs [seed-hex] [--w 1440] [--h 900] [--cw 6]
-//                          [--look x,y] [--dilate d] [--clouds] [--eye-only]
+//                          [--look x,y] [--dilate d] [--lid 0..1] [--clouds] [--eye-only]
 
 import { Field } from '../assets/js/ascii.js';
 import { Eye } from '../assets/js/eye.js';
@@ -28,6 +28,7 @@ const [lx, ly] = opt('look', '0,0').split(',').map(Number);
 const g = [lx, ly, 1.7], gl = Math.hypot(...g);
 eye.gaze = g.map((x) => x / gl);
 eye.dilation = +opt('dilate', 0);
+eye.lid = +opt('lid', 0);
 
 field.clear();
 eye.render(field);

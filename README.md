@@ -37,9 +37,19 @@ whose ink distribution is nearest in six dimensions (`assets/js/ascii.js`; the t
 `glyphs.js` is baked from IBM Plex Mono by `tools/bake-glyphs.py`). Evenly lit cells
 fall back to the luminance ramp from `donut.c`. Only punctuation is used.
 
-**The eye is a ball** and its gaze is a rotation without torsion (Listing's law).
-**The clouds** are signed distance fields joined by smooth minima. **The sky** follows
-the real elevation of the sun over Toronto (`assets/js/sky.js`).
+**The eye is a ball** and its gaze is a rotation without torsion (Listing's law). Its
+lids are great circles through the corners of the eye; closing one tilts the circle.
+It blinks, reads the open clouds in short hops, watches the others drift, flinches if
+poked, and goes to sleep if left alone for a minute and a half.
+
+**The key has a temperament.** Two more values from the stream set how often the eye
+blinks and how much it says. What it says is in `assets/js/lines.js` and arrives as a
+thought cloud. One eye in seven never says anything.
+
+**The clouds** are signed distance fields joined by smooth minima. The ones without
+words follow streamlines of ideal flow past a cylinder, so the wind goes round the eye
+rather than through it. **The sky** follows the real elevation of the sun over Toronto
+(`assets/js/sky.js`).
 
 Keccak and ML-KEM (`keccak.js`, `mlkem.js`) are written from FIPS 202 and FIPS 203 and
 are checked against `node:crypto` and OpenSSL 3.5 in both directions:
@@ -50,12 +60,13 @@ They are not constant-time and have not been audited.
 
 ## Tools
 
-    node tools/preview.mjs [seed] [--clouds] [--look x,y] [--dilate d]   # a frame, in the terminal
+    node tools/preview.mjs [seed] [--clouds] [--look x,y] [--lid 0..1]   # a frame, in the terminal
     node tools/stamp.mjs                                                 # redraw the eye in index.html's source comment
     python3 tools/bake-glyphs.py                                         # rebuild glyphs.js (needs Pillow)
 
 In the browser, `?sun=-20` forces the sun's elevation (degrees), and the console has
-`eye.text()`, `eye.publicKey`, `eye.lattice`, `eye.wear("00")` and `eye.another()`.
+`eye.text()`, `eye.publicKey`, `eye.lattice`, `eye.wear("00")`, `eye.another()`,
+`eye.say("…")`, `eye.blink()` and `eye.sleep()`.
 
 ## Layout
 

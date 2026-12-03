@@ -8,7 +8,7 @@
 // stored anywhere. The first 32 bytes of the stream are the key's
 // fingerprint. The bytes after that are read in the fixed order below and
 // decide everything about the eye that can vary: its colours, its outline,
-// the shape of its pupil, and the lattice its iris is woven on.
+// the shape of its pupil, the lattice its iris is woven on, and how it behaves.
 //
 // The key protects nothing, so the seed can sit in the address bar, and a
 // link can bring the same key and the same eye back.
@@ -18,6 +18,7 @@ import { keygen } from './mlkem.js';
 import { scramble } from './lattice.js';
 
 export const TURN = 65536; // one revolution around the iris, in lattice units
+export const MUTE = 1 / 7;  // this share of all eyes never says a word
 
 export const TINTS = [
   { name: 'yellow', css: '#ffe75c' },
@@ -90,6 +91,9 @@ export function derive(publicKey) {
     limbus: range(0.02, 0.05),
     phase: range(0, Math.PI * 2),
     idleSeed: (u16() << 16 | u16()) >>> 0,
+    // Temperament. Keys differ in this too.
+    nerves: unit(),                    // how often it blinks
+    voice: unit(),                     // how much it has to say; below MUTE, nothing at all
   };
 }
 

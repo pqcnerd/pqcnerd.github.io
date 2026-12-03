@@ -86,6 +86,7 @@
           <p>A moment ago your browser made up an ML-KEM-768 key pair: a real post-quantum key, grown from sixteen random bytes. The public half is 1184 bytes and begins <span class="num" data-eye="key">…</span>. Nothing is stored and it protects nothing. It exists to be looked at.</p>
           <p>The eye is that key’s face. SHAKE256 of the public key decides its colours (<span data-eye="tints">…</span>), its pupil (<span data-eye="pupil">…</span>), its outline (<span data-eye="shape">…</span>) and its iris (<span data-eye="style">…</span>). Another key, another eye. This one is called <b data-eye="name">…</b>.</p>
           <p>The iris is woven on a lattice, which the hash hands over as a bad basis: <span class="num" data-eye="bad">…</span>. The page reduces it in <span data-eye="steps">a few</span> steps to <span class="num" data-eye="good">…</span>, and then every character in the iris solves a closest-vector problem to find its cell. In two dimensions that is easy. In 768 it is a career.</p>
+          <p>The key settles its temperament too. This one blinks every <span data-eye="blinks">few</span> seconds or so, and <span data-eye="voice">…</span>.</p>
           <p>The key does work. The page sent a secret through it and both ends came out with <span class="num" data-eye="secret">…</span>.</p>
           <p><button type="button" class="act" data-do="another">another key</button> <button type="button" class="act" data-do="keep">copy a link to this one</button></p>
         </div>
@@ -102,7 +103,7 @@
     </main>
 
     <footer class="legend" id="legend">
-      <p><span class="fig">fig. 1</span> The face of a post-quantum key that did not exist a moment ago.</p>
+      <p class="caption"><span class="fig">fig. 1</span> The face of a post-quantum key that did not exist a moment ago.</p>
       <p class="which"><span data-eye="name">…</span>, grown from seed <span class="num" data-eye="short">…</span></p>
       <p class="controls">
         <button type="button" class="act" data-do="another">another</button>
@@ -110,6 +111,8 @@
         <button type="button" class="act" data-do="still" aria-pressed="false">hold still</button>
       </p>
     </footer>
+
+    <p class="thought" id="thought" aria-live="polite"></p>
 
     <p class="almanac" id="almanac" aria-live="off"></p>
     <p class="sr-only" role="status" id="status"></p>

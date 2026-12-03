@@ -10,12 +10,16 @@
 // sunflower. When the pupil dilates the tissue is compressed radially, the
 // lattice deforms with it, and its shortest basis changes: the same lattice,
 // seen through a different pair of spirals.
+//
+// It has two lids, which are invisible until they are used. Each is the
+// part of the ball on one side of a great circle through the corners of
+// the eye, and closing one means tilting that circle.
 
 import { reduce, makeCvp } from './lattice.js';
 import { TURN } from './seed.js';
 import { SUB, SX, SY } from './ascii.js';
 
-export const TONE = { NONE: 0, BODY: 1, IRIS: 2, BRIGHT: 3, CLOUD: 4, FAINT: 5, INNER: 6 };
+export const TONE = { NONE: 0, BODY: 1, IRIS: 2, BRIGHT: 3, CLOUD: 4, FAINT: 5, INNER: 6, LID: 7, MIST: 8 };
 
 const LX = -0.42, LY = -0.60, LZ = 0.68; // towards the light (unit length, near enough)
 const TAU = Math.PI * 2;
@@ -31,6 +35,8 @@ export class Eye {
     this.cx = 0; this.cy = 0; this.R = 100;
     this.gaze = [0, 0, 1];
     this.dilation = 0;      // 0 at rest; positive is wider
+    this.lid = 0;           // 0 open, 1 shut
+    this.swell = 1;         // the ball breathes a little when it sleeps
     this.p = null;
     this.info = {};
     this._cvp = new Float64Array(6);
@@ -79,7 +85,15 @@ export class Eye {
     this._cosOuter = Math.cos(ai + p.limbus);
     this._solve = makeCvp(red.u, red.v);
     this._spacing = spacing;
-    this.aa = 1.6 / this.R;
+    this._R = this.R * this.swell;
+    this.aa = 1.6 / this._R;
+
+    // The lids' edges are y = s * sqrt(1 - x^2): great circles through the
+    // corners, seen from the front. Wide open they sit just past the rim.
+    const shut = clamp(this.lid, 0, 1);
+    this._lids = shut > 0.002;
+    this._upper = -1.03 + 1.33 * shut;
+    this._lower = 1.03 - 0.73 * shut;
 
     this.info = {
       steps: red.steps,
@@ -96,14 +110,28 @@ export class Eye {
     const x = u * ct + v * st, y = (-u * st + v * ct) / p.squash;
     const r2 = x * x + y * y;
     const sd = (Math.sqrt(r2) - 1) * p.squash;
-    if (sd > aa) { this._tone = TONE.NONE; return 0; }
-    const cover = sd < -aa ? 1 : 0.5 - 0.5 * sd / aa;
+    this._sd = sd;
+    if (sd > aa) { this._tone = TONE.NONE; this._cover = 0; return 0; }
+    const cover = this._cover = sd < -aa ? 1 : 0.5 - 0.5 * sd / aa;
 
     const z = Math.sqrt(Math.max(0, 1 - r2));
     const lit = Math.max(0, (x * ct - y * st) * LX + (x * st + y * ct) * LY + z * LZ);
     const rim = 1 - z;
     let L = 0.13 + 0.42 * lit + 0.5 * rim * rim * rim;
     let tone = TONE.BODY;
+
+    let shadow = 1;
+    if (this._lids) {
+      // The lids close level with the page, however the ball leans.
+      const xr = x * ct - y * st, yr = x * st + y * ct;
+      const arc = Math.sqrt(Math.max(0, 1 - xr * xr));
+      const e = Math.min(yr - this._upper * arc, this._lower * arc - yr); // below zero under a lid
+      if (e < 0) {
+        this._tone = TONE.LID;
+        return (0.78 * L + 0.5 * smooth(-0.075, -0.02, e)) * cover;        // skin, and a brighter margin
+      }
+      shadow = 0.3 + 0.7 * smooth(0, 0.09, e);                             // what the lid casts on the ball
+    }
 
     const g = this._g;
     const cosA = x * g[0] + y * g[1] + z * g[2];
@@ -168,28 +196,32 @@ export class Eye {
     }
 
     this._tone = tone;
-    return L * cover;
+    return L * shadow * cover;
   }
 
-  /** Paint into a Field. */
+  /** Paint into a Field, over whatever is already there. */
   render(field) {
     this.prepare();
     const { cols, rows, cw, ch, lum, tone } = field;
-    const { cx, cy, R } = this;
-    const c0 = Math.max(0, Math.floor((cx - 1.03 * R) / cw)), c1 = Math.min(cols - 1, Math.ceil((cx + 1.03 * R) / cw));
-    const r0 = Math.max(0, Math.floor((cy - 1.03 * R) / ch)), r1 = Math.min(rows - 1, Math.ceil((cy + 1.03 * R) / ch));
+    const { cx, cy } = this, R = this._R;
+    const moat = 9 / R, reach = 1.03 * R + 10; // a little clear sky around the ball
+    const c0 = Math.max(0, Math.floor((cx - reach) / cw)), c1 = Math.min(cols - 1, Math.ceil((cx + reach) / cw));
+    const r0 = Math.max(0, Math.floor((cy - reach) / ch)), r1 = Math.min(rows - 1, Math.ceil((cy + reach) / ch));
     for (let row = r0; row <= r1; row++) {
       for (let col = c0; col <= c1; col++) {
         const cell = row * cols + col;
         let best = 0;
         for (let k = 0; k < SUB; k++) {
           const u = ((col + SX[k & 1]) * cw - cx) / R, v = ((row + SY[k >> 1]) * ch - cy) / R;
-          lum[cell * SUB + k] = this.shade(u, v);
-          // Highlights outrank either iris colour, which outrank the white.
+          const L = this.shade(u, v), i = cell * SUB + k;
+          // Whatever is behind the ball is hidden by it.
+          if (this._cover > 0) lum[i] = L + lum[i] * (1 - this._cover);
+          else if (lum[i] > 0) lum[i] *= smooth(this.aa, this.aa + moat, this._sd);
+          // Highlights outrank the lids, which outrank the iris, which outranks the white.
           const t = this._tone, rank = t === TONE.BRIGHT ? 9 : t;
           if (rank > best) best = rank;
         }
-        tone[cell] = best === 9 ? TONE.BRIGHT : best;
+        if (best) tone[cell] = best === 9 ? TONE.BRIGHT : best;
       }
     }
   }

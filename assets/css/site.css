@@ -119,6 +119,25 @@ button {
 .legend .fig { color: var(--ink); font-style: italic; margin-right: 1ch; }
 .legend p + p { margin-top: 2px; }
 .legend .act { margin-right: 1.6ch; }
+
+/* ---- what the eye is thinking */
+
+.thought {
+  position: absolute; left: 0; top: 0; z-index: 2; margin: 0;
+  width: max-content; max-width: 24ch;
+  font-style: italic; opacity: 0; pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.thought.on { opacity: 1; transition: opacity 0.5s ease 0.3s; }
+html:not(.js) .thought { display: none; }
+/* On a narrow screen there is no room for a cloud, so it borrows the caption. */
+html:not(.wide) .thought {
+  top: var(--legend-top, 0px); left: 22px; right: 22px; width: auto; max-width: none;
+  text-align: center; color: var(--tint); font-size: 0.86em; line-height: 1.55;
+}
+html:not(.wide) .legend .caption { min-height: 4.65em; transition: opacity 0.3s ease; }
+html:not(.wide) .legend.thinking .caption { opacity: 0; }
+
 .noscript { max-width: 38ch; margin: var(--line) 0 0; color: var(--dim); font-style: italic; }
 
 /* ---- narrow screens, and no script: a column ------------------------- */
@@ -156,7 +175,7 @@ html.wide .almanac { position: absolute; right: 28px; bottom: 18px; text-align: 
 }
 
 @media print {
-  #field { display: none; }
+  #field, .thought { display: none; }
   body { background: none; color: #000; }
   a, .act, .cloud h2 button { color: #000; }
   .js .cloud:not([data-open]) .more { display: block; }
