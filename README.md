@@ -48,9 +48,14 @@ thought cloud above the eye. Most lines are filled in from measurements taken at
 moment (its character count, the sun's elevation, how long it slept). One eye in seven
 never says anything.
 
-**The clouds** are signed distance fields joined by smooth minima. The ones without
-words follow streamlines of ideal flow past a cylinder, so the wind goes round the eye
-rather than through it. **The sky** follows the real elevation of the sun over Toronto
+**The clouds** with words are signed distance fields joined by smooth minima. The
+ones without words (`assets/js/weather.js`) come in five kinds: cumulus with flat bases
+and inner arcs, small distant cumulus, altocumulus whose cloudlets sit on the reduced
+lattice of the eye's iris, strands of cirrus, and sheets of stratus. Which are out is
+drawn from the date in Toronto, so the sky is the same all day and different tomorrow
+(`?sky=N` picks a day). They follow streamlines of ideal flow past a cylinder, so the
+wind goes round the eye, and one that would touch the eye thins out instead.
+**The sky** follows the real elevation of the sun over Toronto
 (`assets/js/sky.js`).
 
 Keccak and ML-KEM (`keccak.js`, `mlkem.js`) are written from FIPS 202 and FIPS 203 and
@@ -66,7 +71,8 @@ They are not constant-time and have not been audited.
     node tools/stamp.mjs                                                 # redraw the eye in index.html's source comment
     python3 tools/bake-glyphs.py                                         # rebuild glyphs.js (needs Pillow)
 
-In the browser, `?sun=-20` forces the sun's elevation (degrees), and the console has
+In the browser, `?sun=-20` forces the sun's elevation (degrees), `?sky=3` picks the
+day's clouds, and the console has
 `eye.text()`, `eye.publicKey`, `eye.lattice`, `eye.wear("00")`, `eye.another()`,
 `eye.say("…")`, `eye.blink()` and `eye.sleep()`.
 

@@ -10,6 +10,7 @@ import { encapsulate, decapsulate } from './mlkem.js';
 import { hex, unhex } from './keccak.js';
 import { BASELINE } from './glyphs.js';
 import { sunElevation, torontoTime, skyAt } from './sky.js';
+import { makeCloud, forecast, describe as describeSky, paint as paintSky } from './weather.js';
 
 const root = document.documentElement;
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -25,9 +26,6 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 
 const eye = new Eye();
 const clouds = new Clouds();   // the ones with words in them, and the eye's thoughts
-const sky = new Clouds();      // the ones with nothing to say, a long way off
-const near = new Clouds();     // and the ones with nothing to say, closer
-sky.tone = TONE.MIST; sky.gain = 0.9;
 let field = null, prev = null;
 let W = 0, H = 0, cw = 6, cwDev = 6, lineH = 24, wide = false, coarser = 0;
 let still = motion.matches;
@@ -69,6 +67,7 @@ function wear(next) {
   mind.worn = performance.now(); mind.blinks = 0;
   rnd = mulberry32(eye.p.idleSeed);
   root.style.setProperty('--tint', TINTS[eye.p.tint].css);
+  brew();
   buildAtlas();
   describe(true);
 }
@@ -95,7 +94,7 @@ let said = '';
 function describe(force = false) {
   const p = eye.p, info = eye.info;
   if (!p || !key || !info.u) return;
-  const state = p.hex + info.u + info.v;
+  const state = p.hex + info.u + info.v + drifters.filter((d) => d.scale).length;
   if (state === said && !force) return;
   said = state;
   const vec = (v) => `(${v[0]}, ${v[1]})`;
@@ -116,6 +115,7 @@ function describe(force = false) {
     spirals: `${Math.max(...info.spirals)} arms one way and ${Math.min(...info.spirals)} the other`,
     secret: key.works ? `the same 32 bytes, beginning ${key.secret.match(/.{4}/g).join(' ')}` : 'different bytes, which means this page has a bug',
     blinks: String(Math.round(blinkGap())),
+    sky: describeSky(drifters.filter((d) => d.scale).map((d) => d.kind)),
     voice: mute ? 'never speaks, as one eye in seven does not' : `thinks aloud about every ${Math.round(museGap() / 1000)} seconds`,
   };
   for (const el of $$('[data-eye]')) if (text[el.dataset.eye] !== undefined) el.textContent = text[el.dataset.eye];
@@ -198,37 +198,62 @@ const items = $$('.cloud').map((el, i) => {
   const body = { x: 0, y: 0, w: 0, h: 0, puffs: makePuffs(0x9e37 + i * 7919) };
   return { el, btn: $('h2 button', el), body, fx, fy, x: 0, y: 0, w: 0, h: 0, open: el.hasAttribute('data-open'), placed: false, stamp: 0, drag: null, hover: false, tx: 0, ty: 0 };
 });
-// Clouds with nothing to say, for company. Every third one is near: bigger,
-// brighter and quicker. They all pass behind the clouds with words.
-const drifters = hasEye ? Array.from({ length: 12 }, (_, i) => {
-  const r = mulberry32(0xc10d + i * 977), close = i % 3 === 0;
-  return { body: { x: 0, y: 0, w: 0, h: 0, puffs: makePuffs(0xc10d + i * 31) }, close, size: close ? 1 + 0.7 * r() : 0.4 + 0.75 * r(), long: 0.8 + 0.6 * r(), lane: (0.13 + i * 0.618034) % 1, offset: r(), bob: r() * 6.283, at: 0, span: 0 };
-}) : [];
-sky.bodies = drifters.filter((d) => !d.close).map((d) => d.body);
-near.bodies = drifters.filter((d) => d.close).map((d) => d.body);
+// Clouds with nothing to say, for company. Which kinds are out depends on
+// the date in Toronto (or on ?sky=N); see weather.js for what they are.
+const today = () => {
+  const forced = query.get('sky');
+  if (forced !== null && forced !== '' && isFinite(+forced)) return +forced;
+  const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).split('-').map(Number);
+  return Date.UTC(y, m - 1, d) / 86400000;
+};
+let drifters = [];
+
+// Make today's clouds. With a new key only the altocumulus changes, because
+// it is laid out on the lattice of the iris.
+function brew() {
+  if (!hasEye || !eye.p) return;
+  const [[x1, y1], [x2, y2]] = eye.p.lattice.basis, k = 1 / eye.p.stretch;
+  const lattice = { u: [x1, y1 * k], v: [x2, y2 * k] };
+  const day = today(), seen = {};
+  if (drifters.length && drifters.day === day) {
+    for (const d of drifters) if (d.kind === 'altocumulus') Object.assign(d, makeCloud(d.kind, d.seed, lattice));
+    return;
+  }
+  drifters = forecast(day).map((kind, i) => {
+    const r = mulberry32(0xc10d + day * 131 + i * 977), nth = seen[kind] = (seen[kind] || 0) + 1, seed = (day * 7919 + i * 104729) >>> 0;
+    const cloud = makeCloud(kind, seed, lattice);
+    const lane = cloud.lanes[0] + (cloud.lanes[1] - cloud.lanes[0]) * ((0.13 + r() * 0.2 + nth * 0.618034) % 1);
+    return { ...cloud, seed, lane, offset: (i * 0.381966 + 0.2 * r()) % 1, bob: r() * 6.283, at: 0, span: 0, x: 0, y: 0, angle: 0, scale: 0, fade: 1, body: { x: 0, y: 0, w: 0, h: 0 } };
+  });
+  drifters.day = day;
+}
 
 // The wind goes round the eye. Each drifting cloud follows a streamline of
-// ideal flow past a cylinder, psi = y (1 - a^2 / r^2), and moves along it at
-// the speed the flow has there: slow in front of the eye and behind it,
-// twice as fast over the top. The cylinder is a little larger than the eye
-// and sits a little lower, so that it shelters the caption too.
+// ideal flow past a cylinder, psi = y (1 - a^2 / r^2), moves along it at
+// the speed the flow has there (slow in front of the eye and behind it,
+// twice as fast over the top) and leans the way the flow is heading. The
+// cylinder is a little larger than the eye and sits a little lower, so
+// that it shelters the label too.
 function drift(dt) {
   const room = lanes.reduce((sum, [a, b]) => sum + Math.max(0, b - a), 0);
-  const count = wide ? clamp(Math.round(W * room / 130000), 5, 10) : clamp(Math.round(room / 240), 3, drifters.length);
+  const count = wide ? clamp(Math.round(W * room / 105000), 5, 12) : clamp(Math.round(room / 230), 3, 12);
+  const size = wide ? clamp(W / 1440, 0.85, 1.25) : 0.62;
   const margin = 44, sink = wide ? Math.max(0, (region.caption.y1 + 12 - (eye.cy + eye.R + margin)) / 2) : 0;
   const ox = eye.cx, oy = eye.cy + sink;
   drifters.forEach((d, i) => {
     const b = d.body;
-    if (i >= count || room < 40) { b.w = b.h = 0; return; }
-    b.w = (wide ? 150 : 84) * d.size * d.long; b.h = (wide ? 26 : 17) * d.size;
+    if (i >= count || room < 40) { d.scale = b.w = b.h = 0; return; }
+    d.scale = size;
+    b.w = 2 * d.hw * size; b.h = 2 * d.hh * size;
     const span = W + b.w + 240;
-    if (d.span !== span) { d.span = span; d.at = d.offset * span - b.w / 2 - 120; }
+    d.speed = (3 + 15 * d.depth) * (wide ? 1 : 0.6);
+    if (d.span !== span) { d.span = span; d.at = ((d.offset * span + (+query.get('t') || 0) * d.speed) % span) - b.w / 2 - 120; }
     let lane = d.lane * room;
     for (const [a, z] of lanes) { if (z <= a) continue; if (lane <= z - a) { lane += a; break; } lane -= z - a; }
 
-    const a = wide ? eye.R + margin + sink + b.h / 2 : 0;
+    const a = wide ? eye.R + margin + sink + Math.min(b.h / 2, 46) : 0;
     const X = d.at - ox, far = lane - oy;
-    let Y = far, speed = 1;
+    let Y = far, speed = 1, lean = 0;
     if (a > 0) {
       // Solve y (1 - a^2 / (X^2 + y^2)) = |far| for y. The left side grows
       // with y outside the cylinder, so halving the interval finds it.
@@ -239,15 +264,19 @@ function drift(dt) {
         if (mid - a * a * mid / (X * X + mid * mid) < want) lo = mid; else hi = mid;
       }
       Y = far > 0 ? hi : -hi;
-      const r2 = X * X + Y * Y;
-      speed = clamp(1 - a * a * (X * X - Y * Y) / (r2 * r2), 0.3, 2);
+      const r2 = X * X + Y * Y, vx = 1 - a * a * (X * X - Y * Y) / (r2 * r2), vy = -2 * a * a * X * Y / (r2 * r2);
+      speed = clamp(Math.hypot(vx, vy), 0.3, 2);
+      lean = Math.atan2(vy, vx) * d.tilt;
     }
     if (!still) {
-      d.at += (4 + 9 * d.size) * (wide ? 1 : 0.6) * speed * dt;
+      d.at += d.speed * speed * Math.cos(lean / (d.tilt || 1)) * dt;
       if (d.at > W + b.w / 2 + 120) d.at -= span;
     }
-    b.x = d.at - b.w / 2;
-    b.y = oy + Y - b.h / 2 + 7 * Math.sin(clock * 0.13 + d.bob);
+    d.x = d.at; d.y = oy + Y + 6 * Math.sin(clock * 0.13 + d.bob); d.angle = lean;
+    b.x = d.x - b.w / 2; b.y = d.y - b.h / 2;
+    // A cloud that would touch the eye thins to nothing instead, and forms again on the far side.
+    const gap = Math.hypot(clamp(eye.cx, b.x, b.x + b.w) - eye.cx, clamp(eye.cy, b.y, b.y + b.h) - eye.cy) - eye.R;
+    d.fade = wide ? clamp((gap - 6) / 46, 0, 1) : 1;
   });
 }
 
@@ -306,7 +335,7 @@ function resize() {
   W = root.clientWidth; H = window.innerHeight;
   wide = hasEye && W >= 1000 && H >= 620;
   root.classList.toggle('wide', wide);
-  clouds.compact = sky.compact = near.compact = !wide;
+  clouds.compact = !wide;
   hush();
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -581,7 +610,7 @@ function look(dt, now) {
     // and sometimes looks at you.
     const r = rnd();
     const open = items.filter((c) => c.open && c.h > 3 * lineH);
-    const afloat = drifters.map((d) => d.body).filter((b) => b.w > 2 && b.x > 0 && b.x + b.w < W && !onEye(b.x + b.w / 2, b.y + b.h / 2));
+    const afloat = drifters.filter((d) => d.fade > 0.9).map((d) => d.body).filter((b) => b.w > 2 && b.x > 0 && b.x + b.w < W);
     if (r < 0.3 && open.length) {
       // Reading: short hops along a line, then back to the start of the next.
       const c = open[(rnd() * open.length) | 0];
@@ -595,8 +624,8 @@ function look(dt, now) {
     } else if (r < 0.7 && afloat.length) {
       const b = afloat[(rnd() * afloat.length) | 0];
       glanceAt(b.x + b.w / 2, b.y + b.h / 2, 1800 + rnd() * 3200, now, b);
-      const d = drifters.find((q) => q.body === b), v = (4 + 9 * d.size) * (wide ? 1 : 0.6);
-      if (rnd() < 0.12) react('drifting', 1, false, { v, lap: Math.max(1, d.span / v / 60) });
+      const d = drifters.find((q) => q.body === b);
+      if (rnd() < 0.12) react('drifting', 1, false, { v: d.speed, lap: Math.max(1, d.span / d.speed / 60), kind: d.name[0] });
     } else if (r < 0.87) {
       glanceAt(eye.cx, eye.cy, 1500 + rnd() * 2500, now);
     } else {
@@ -721,7 +750,7 @@ function moment(extra) {
     sun: sunText(), time: torontoTime(),
     daypart: hour < 5 ? 'evening' : hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening',
     stars: stars.filter((st) => st.rank <= night).length,
-    adrift: drifters.filter((d) => d.body.w > 2 && d.body.x + d.body.w > 0 && d.body.x < W).length,
+    adrift: drifters.filter((d) => d.fade > 0.5 && d.body.w > 2 && d.body.x + d.body.w > 0 && d.body.x < W).length,
     tints: outer === inner ? outer : `${outer} and ${inner}`,
     pupilKind: PUPILS[p.pupil.kind],
     slept: mind.slept, held: mind.held,
@@ -865,7 +894,7 @@ function frame(now) {
     moving += gap;
     b.x += (tx - b.x) * k; b.y += (ty - b.y) * k; b.w += (tw - b.w) * k; b.h += (th - b.h) * k;
   }
-  clouds.pointer = sky.pointer = near.pointer = pointer.inside ? pointer : null;
+  clouds.pointer = pointer.inside ? pointer : null;
   moving += thought.body.w + thought.trail[2].r;
 
   // Nothing moved since the last frame: leave the picture alone.
@@ -875,7 +904,7 @@ function frame(now) {
 
   const t0 = performance.now();
   field.clear();
-  if (hasEye) { sky.render(field, clock * 0.7 + 40); near.render(field, clock + 90); eye.render(field); }
+  if (hasEye) { paintSky(field, drifters, clock); eye.render(field); }
   clouds.render(field, clock);
   field.resolve();
   drawStars();
@@ -947,6 +976,7 @@ if (hasEye) {
   mute = eye.p.voice < MUTE;
   rnd = mulberry32(eye.p.idleSeed);
   root.style.setProperty('--tint', TINTS[eye.p.tint].css);
+  brew();
 }
 for (const b of $$('[data-do="still"]')) b.setAttribute('aria-pressed', String(still));
 almanac();

@@ -119,7 +119,8 @@
         <h2><button type="button" aria-expanded="false" aria-controls="weather-more">The weather</button></h2>
         <div class="more" id="weather-more">
           <p>The sky is the one over Toronto. The page works out the sun’s elevation above the University of Toronto, at 43.66° N, 79.40° W, from the date and time, and colours the sky to match. Stars begin to appear when the sun is 2° above the horizon, and all of them are out once it is 12° below. The eye’s pupil opens wider in the dark.</p>
-          <p>Clouds without words drift on a steady wind from the left. The wind does not pass through the eye. Each cloud follows a streamline of ideal flow around a cylinder: it slows as it approaches and crosses the top at twice its usual speed.</p>
+          <p>The clouds are not Toronto’s. Which kinds are out is drawn from the date, so the sky is the same all day and different tomorrow. Today it holds <span data-eye="sky">…</span>. Altocumulus, when there is any, is laid out on the lattice from this eye’s iris.</p>
+          <p>They drift on a steady wind from the left, the higher ones more slowly. The wind does not pass through the eye. Each cloud follows a streamline of ideal flow around a cylinder: it slows as it approaches and crosses the top at twice its usual speed.</p>
           <p>Clouds with words stay where you put them. Drag one by its title.</p>
         </div>
       </section>
@@ -127,9 +128,8 @@
       <section class="cloud" id="made" data-home="0.66 0.97">
         <h2><button type="button" aria-expanded="false" aria-controls="made-more">Colophon</button></h2>
         <div class="more" id="made-more">
-          <p>This page was built by an AI model, from a paragraph I wrote about myself and several rounds of asking for changes.</p>
-          <p>It uses no libraries and has no build step. SHA-3, ML-KEM, the lattice reduction and the renderer are written out by hand in about 2,000 lines of JavaScript, and the cryptography is tested against OpenSSL. It is not constant-time and it protects nothing.</p>
-          <p>The picture is set in IBM Plex Mono, using its 32 punctuation marks. Each character cell is sampled six times, two across and three down, and receives the mark whose ink best matches those six values. Letters and digits are kept for the text. <a href="https://github.com/pqcnerd/pqcnerd.github.io">The source</a> is not minified.</p>
+          <p>This page uses no libraries and has no build step. SHA-3, ML-KEM, the lattice reduction and the renderer are written out by hand in about 2,000 lines of JavaScript, and the cryptography is tested against OpenSSL. It is not constant-time and it protects nothing.</p>
+          <p>The picture is set in IBM Plex Mono, using its 32 punctuation marks. Each character cell is sampled six times, two across and three down, and receives the mark whose ink best matches those six values. Letters and digits are kept for the text.</p>
         </div>
       </section>
     </main>

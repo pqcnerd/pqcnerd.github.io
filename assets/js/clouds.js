@@ -19,7 +19,7 @@ function hash2(ix, iy) {
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 }
 
-function noise(x, y) {
+export function noise(x, y) {
   const ix = Math.floor(x), iy = Math.floor(y);
   let fx = x - ix, fy = y - iy;
   fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);

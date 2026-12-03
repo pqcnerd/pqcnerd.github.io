@@ -53,7 +53,7 @@ export const LINES = {
   ],
   // While watching a cloud go by.
   drifting: [
-    (m) => `That cloud is doing about ${n(m.v)} pixels a second.`,
+    (m) => `That ${m.kind} is doing about ${n(m.v)} pixels a second.`,
     (m) => `That one will come round again in about ${count(m.lap, 'minute')}.`,
   ],
   // Clicked on, once, twice, three times.
