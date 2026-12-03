@@ -32,7 +32,8 @@ let field = null, prev = null;
 let W = 0, H = 0, cw = 6, cwDev = 6, lineH = 24, wide = false, coarser = 0;
 let still = motion.matches;
 let clock = 0;          // seconds of ambient time; stops while holding still
-let night = 0;
+let night = 0, sunNow = 0;
+const sunText = () => `${Math.abs(sunNow).toFixed(1)}° ${sunNow > 0 ? 'above' : 'below'} the horizon`;
 
 // ---------------------------------------------------------------- the eye
 
@@ -65,6 +66,7 @@ function wear(next) {
   key = next;
   eye.p = next.params;
   mute = eye.p.voice < MUTE;
+  mind.worn = performance.now(); mind.blinks = 0;
   rnd = mulberry32(eye.p.idleSeed);
   root.style.setProperty('--tint', TINTS[eye.p.tint].css);
   buildAtlas();
@@ -111,10 +113,10 @@ function describe(force = false) {
     bad: `${vec(p.lattice.basis[0].map(Math.round))} and ${vec(p.lattice.basis[1].map(Math.round))}`,
     good: `${vec(info.u)} and ${vec(info.v)}`,
     steps: String(info.steps),
-    spirals: `${Math.max(...info.spirals)} and ${Math.min(...info.spirals)}`,
-    secret: key.works ? `${key.secret}…` : 'different answers, which should worry everyone',
+    spirals: `${Math.max(...info.spirals)} arms one way and ${Math.min(...info.spirals)} the other`,
+    secret: key.works ? `the same 32 bytes, beginning ${key.secret.match(/.{4}/g).join(' ')}` : 'different bytes, which means this page has a bug',
     blinks: String(Math.round(blinkGap())),
-    voice: mute ? 'will never say a word' : p.voice < 0.45 ? 'says very little' : p.voice < 0.8 ? 'speaks when it has something' : 'talks more than a key should',
+    voice: mute ? 'never speaks, as one eye in seven does not' : `thinks aloud about every ${Math.round(museGap() / 1000)} seconds`,
   };
   for (const el of $$('[data-eye]')) if (text[el.dataset.eye] !== undefined) el.textContent = text[el.dataset.eye];
 }
@@ -258,8 +260,33 @@ const thought = {
 clouds.bodies = [...items.map((c) => c.body), thought.body, ...thought.trail];
 
 let lanes = [[0, 0]];
-let region = { x0: 0, y0: 0, x1: 0, y1: 0, caption: { x0: 0, y0: 0, x1: 0, y1: 0 } };
+let region = { x0: 0, y0: 0, x1: 0, y1: 0, caption: { x0: 0, y0: 0, x1: 0, y1: 0 }, speech: { x0: 0, y0: 0, x1: 0, y1: 0 } };
 
+
+// An open cloud is as narrow as it can be while still fitting in the sky. If
+// no width is enough, its text scrolls inside it.
+function fit(c) {
+  const more = $('.more', c.el), style = c.el.style;
+  style.width = style.maxWidth = '';
+  if (more) more.style.maxHeight = '';
+  c.el.classList.remove('tight');
+  if (!wide || !c.open || !more) return;
+  const ch = parseFloat(getComputedStyle(c.el).fontSize) * 0.6;
+  const roomH = (w, h) => { const k = halo({ w, h }); return region.y1 - region.y0 - k.t - k.b; };
+  const roomW = region.x1 - region.x0 - 2 * halo({ w: 400, h: 400 }).x - 12;
+  let width = c.el.offsetWidth / ch;
+  for (;;) {
+    const h = c.el.offsetHeight;
+    if (h <= roomH(width * ch, h)) return;
+    const next = Math.min(width + 6, Math.floor(roomW / ch));
+    if (next <= width) break;
+    width = next;
+    style.width = style.maxWidth = `${width}ch`;
+  }
+  const h = c.el.offsetHeight;
+  c.el.classList.add('tight');
+  more.style.maxHeight = `${Math.max(120, more.offsetHeight - (h - roomH(width * ch, h)) - 40)}px`;
+}
 
 function measure() {
   if (wide) {
@@ -277,7 +304,7 @@ function measure() {
 
 function resize() {
   W = root.clientWidth; H = window.innerHeight;
-  wide = hasEye && W >= 900 && H >= 540;
+  wide = hasEye && W >= 1000 && H >= 620;
   root.classList.toggle('wide', wide);
   clouds.compact = sky.compact = near.compact = !wide;
   hush();
@@ -292,9 +319,11 @@ function resize() {
 
   if (hasEye) {
     if (wide) {
-      eye.R = Math.round(Math.min(0.30 * H, 0.21 * W));
+      // Room is kept above the eye for what it thinks, and below for its label.
+      const above = Math.round(3 * 1.35 * clamp(12 + cw / 2, 14.5, 18) + 100), below = 92;
+      eye.R = Math.round(Math.min(0.30 * H, 0.21 * W, (H - above - below) / 2));
       eye.cx = clamp(0.035 * W, 28, 90) + eye.R;
-      eye.cy = Math.round(Math.min(0.47 * H, H - eye.R - 112));
+      eye.cy = Math.round(clamp(0.47 * H, above + eye.R, H - below - eye.R));
       root.style.setProperty('--legend-left', `${Math.round(eye.cx - eye.R * 0.9)}px`);
       root.style.setProperty('--legend-top', `${Math.round(eye.cy + eye.R * 1.08 + 20)}px`);
     } else {
@@ -332,7 +361,9 @@ function resize() {
   }
   if (wide) {
     const legend = $('#legend').getBoundingClientRect();
-    region = { x0: eye.cx + eye.R + 30, y0: 10, x1: W - 12, y1: H - 50, caption: { x0: legend.left - 20, y0: legend.top - 12, x1: legend.right + 20, y1: legend.bottom + 12 } };
+    region = { x0: eye.cx + eye.R + 30, y0: 10, x1: W - 12, y1: H - 50, caption: { x0: legend.left - 20, y0: legend.top - 12, x1: legend.right + 20, y1: legend.bottom + 12 }, speech: { x0: 0, y0: 0, x1: Math.max(eye.cx + 0.5 * eye.R, 430), y1: eye.cy - eye.R } };
+    for (const c of items) fit(c);
+    measure();
     arrange();
     for (const c of items) {
       if (c.placed) continue;
@@ -340,7 +371,7 @@ function resize() {
       relax(0, true);
     }
   } else {
-    for (const c of items) { c.placed = false; c.el.style.transform = ''; }
+    for (const c of items) { c.placed = false; c.el.style.transform = ''; fit(c); }
   }
   for (const c of items) Object.assign(c.body, { x: c.x, y: c.y, w: c.w, h: c.h });
 }
@@ -354,7 +385,8 @@ function halo(c) {
 
 // Find every cloud a place. The cloud touched most recently stays where it
 // is; the others take the free spot nearest to where they would like to be.
-// Nothing may sit on the eye or on its caption.
+// Nothing may sit on the eye, on its label, or in the patch of sky above it
+// where its thoughts go.
 function arrange() {
   if (!wide) return;
   const taken = [];
@@ -377,7 +409,7 @@ function arrange() {
       const r = rectAt(x, y), full = rectAt(x, y, 1);
       const qx = clamp(eye.cx, full.x0, full.x1), qy = clamp(eye.cy, full.y0, full.y1);
       if (Math.hypot(qx - eye.cx, qy - eye.cy) < eye.R + 6) return;
-      if (hits(full, region.caption)) return;
+      if (hits(full, region.caption) || hits(r, region.speech)) return;
       // Overlap is a last resort, priced by how much of it there is.
       let overlap = 0;
       for (const t of taken) if (hits(r, t)) overlap += (Math.min(r.x1, t.x1) - Math.max(r.x0, t.x0)) * (Math.min(r.y1, t.y1) - Math.max(r.y0, t.y0));
@@ -412,6 +444,7 @@ function setOpen(c, open) {
   c.stamp = performance.now();
   c.el.toggleAttribute('data-open', open);
   if (c.btn) c.btn.setAttribute('aria-expanded', String(open));
+  fit(c);
   measure();
   if (wide && open) {
     // Make room: on a crowded sky the cloud opened longest ago closes.
@@ -421,7 +454,7 @@ function setOpen(c, open) {
     for (const o of opened) {
       if (area <= budget || o === c) continue;
       area -= (o.w + 110) * (o.h + 110);
-      o.open = false; o.el.removeAttribute('data-open'); o.btn.setAttribute('aria-expanded', 'false');
+      o.open = false; o.el.removeAttribute('data-open'); o.btn.setAttribute('aria-expanded', 'false'); fit(o);
     }
     measure();
   }
@@ -453,7 +486,7 @@ for (const c of items) {
     const dist = Math.hypot(qx - eye.cx, qy - eye.cy);
     if (dist < 1) c.x = eye.cx + need + h.x;
     else if (dist < need) { c.x += (qx - eye.cx) / dist * (need - dist); c.y += (qy - eye.cy) / dist * (need - dist); }
-    if (dist < need && !d.bumped) { d.bumped = true; flinch(); react('drag', 0.8); }
+    if (dist < need && !d.bumped) { d.bumped = true; flinch(); react('bump', 0.8); }
     c.stamp = performance.now();
     arrange();
   });
@@ -479,7 +512,7 @@ for (const c of items) {
     setOpen(c, !c.open);
     if (c.open && LINES.about[c.el.id] && !mind.seen.has(c.el.id) && Math.random() < 0.6) {
       mind.seen.add(c.el.id);
-      setTimeout(() => { if (c.open) speak(pick(LINES.about[c.el.id])); }, 1400);
+      setTimeout(() => { if (c.open && !mute && !still) speak(pick(LINES.about[c.el.id])); }, 1400);
     }
   });
 }
@@ -562,7 +595,8 @@ function look(dt, now) {
     } else if (r < 0.7 && afloat.length) {
       const b = afloat[(rnd() * afloat.length) | 0];
       glanceAt(b.x + b.w / 2, b.y + b.h / 2, 1800 + rnd() * 3200, now, b);
-      if (rnd() < 0.12) react('drifting', 1);
+      const d = drifters.find((q) => q.body === b), v = (4 + 9 * d.size) * (wide ? 1 : 0.6);
+      if (rnd() < 0.12) react('drifting', 1, false, { v, lap: Math.max(1, d.span / v / 60) });
     } else if (r < 0.87) {
       glanceAt(eye.cx, eye.cy, 1500 + rnd() * 2500, now);
     } else {
@@ -610,6 +644,7 @@ function stir(now) {
   lids.active = now;
   if (!was) return;
   lids.asleep = lids.drowsy = false;
+  mind.slept = (now - (lids.since || now)) / 1000;
   lids.next = now + 600;
   dilationV += 7;
   hush();
@@ -624,7 +659,7 @@ function poke(now) {
   blinkNow(now, 60 + 80 * level);
   if (level === 3) lids.shut = now + 2600;
   dilationV -= 6;
-  speak(pick(LINES.poke[level - 1]), { urgent: true });
+  if (!mute) speak(pick(LINES.poke[level - 1], { dist: Math.hypot(pointer.x - eye.cx, pointer.y - eye.cy) / cw }), { urgent: true });
 }
 
 function blinking(dt, now) {
@@ -636,7 +671,7 @@ function blinking(dt, now) {
   const idle = now - lids.active;
   const drowsy = idle > NAP * 0.65, asleep = idle > NAP;
   if (drowsy && !lids.drowsy) react('drowsy', 0.6);
-  if (asleep && !lids.asleep) { hush(); mind.next = now + 5000; }
+  if (asleep && !lids.asleep) { hush(); mind.next = now + 5000; lids.since = now; }
   lids.drowsy = drowsy; lids.asleep = asleep;
 
   // The resting position: open; half shut when drowsy or dizzy; shut in sleep.
@@ -651,20 +686,60 @@ function blinking(dt, now) {
   const want = now < lids.until || now < lids.shut || lids.then ? 1 : lids.base;
   lids.at += clamp(want - lids.at, -dt / 0.19, dt / 0.075);
   if (lids.then && lids.at > 0.99) { const f = lids.then; lids.then = null; f(); }
+  if (lids.at > 0.9 && !lids.closed) { lids.closed = true; mind.blinks++; } else if (lids.at < 0.5) lids.closed = false;
   eye.lid = lids.at;
   eye.swell = 1 + 0.013 * lids.base * lids.base * Math.sin(clock * 1.15);
 }
 
 // ----------------------------------------------------------------- speech
 
-const mind = { next: 2400, greeting: 'hello', said: new Set(), seen: new Set(), pokes: 0, poked: -1e9, dizzy: 0, dizzied: -1e9, stared: -1e9 };
+const mind = { next: 2400, greeting: 'hello', said: new Set(), seen: new Set(), pokes: 0, poked: -1e9, dizzy: 0, dizzied: -1e9, stared: -1e9, worn: performance.now(), blinks: 0, slept: 0, held: 0, heldAt: 0 };
 let mute = false;
 
-function pick(lines) {
+// How long between unprompted thoughts, in ms, for this key.
+const museGap = () => 24000 + 66000 * (1 - (eye.p.voice - MUTE) / (1 - MUTE));
+
+// What the eye can measure at this instant, for its lines to quote.
+function moment(extra) {
+  const { glyph, tone } = field, now = performance.now();
+  let cells = 0, semis = 0;
+  for (let i = 0; i < glyph.length; i++) {
+    const t = tone[i];
+    if (!glyph[i] || t === TONE.CLOUD || t === TONE.MIST || t === TONE.FAINT) continue;
+    cells++;
+    if (glyph[i] === 27) semis++; // ';'
+  }
+  const p = eye.p, info = eye.info, hour = new Date().getHours();
+  const outer = TINTS[p.tint].name, inner = TINTS[p.inner].name;
+  return {
+    name: p.name, digits: seed.length,
+    age: Math.max(1, (now - mind.worn) / 1000), blinks: mind.blinks,
+    cells, semis,
+    pupil: Math.round(info.pupil * 100),
+    spirals: [Math.max(...info.spirals), Math.min(...info.spirals)],
+    steps: info.steps, u: `(${info.u[0]}, ${info.u[1]})`,
+    sun: sunText(), time: torontoTime(),
+    daypart: hour < 5 ? 'evening' : hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening',
+    stars: stars.filter((st) => st.rank <= night).length,
+    adrift: drifters.filter((d) => d.body.w > 2 && d.body.x + d.body.w > 0 && d.body.x < W).length,
+    tints: outer === inner ? outer : `${outer} and ${inner}`,
+    pupilKind: PUPILS[p.pupil.kind],
+    slept: mind.slept, held: mind.held,
+    ...extra,
+  };
+}
+
+// Choose a line that has not been used and that applies, and fill it in.
+function pick(lines, extra) {
+  const m = moment(extra);
   const fresh = lines.filter((l) => !mind.said.has(l));
-  const line = (fresh.length ? fresh : lines)[(Math.random() * (fresh.length || lines.length)) | 0];
-  mind.said.add(line);
-  return line;
+  const pool = fresh.length ? fresh : lines;
+  for (let tries = 0; tries < 8; tries++) {
+    const line = pool[(Math.random() * pool.length) | 0];
+    const text = typeof line === 'function' ? line(m) : line;
+    if (text) { mind.said.add(line); return text; }
+  }
+  return null;
 }
 
 // Somewhere near the eye with nothing in it, or null.
@@ -673,8 +748,8 @@ function findRoom(w, h) {
   const hits = (r, q) => r.x0 < q.x1 && q.x0 < r.x1 && r.y0 < q.y1 && q.y0 < r.y1;
   const busy = items.map((c) => { const k = c.halo || halo(c); return { x0: c.tx - k.x * 0.8, y0: c.ty - k.t * 0.8, x1: c.tx + c.w + k.x * 0.8, y1: c.ty + c.h + k.b * 0.8 }; });
   busy.push(region.caption);
-  // It would like to sit off the eye's upper right shoulder, like in the comics.
-  const ax = eye.cx + 0.74 * (eye.R + 40 + w / 2), ay = eye.cy - 0.74 * (eye.R + 40 + h / 2);
+  // It would like to sit just above the eye, like in the comics.
+  const ax = eye.cx + 0.12 * eye.R, ay = eye.cy - eye.R - hl.b - h / 2 - 6;
   let best = null, bestCost = (1.25 * eye.R) ** 2;
   for (let y = 6 + hl.t; y <= H - 44 - hl.b - h; y += 14) {
     for (let x = 6 + hl.x; x <= W - 6 - hl.x - w; x += 14) {
@@ -713,7 +788,6 @@ function speak(text, { urgent = false } = {}) {
     if (!thought.on) Object.assign(thought.body, { x: spot.x + w / 2, y: spot.y + h / 2, w: 0, h: 0 });
   } else {
     el.style.transform = '';
-    $('#legend').classList.add('thinking');
   }
   el.classList.add('on');
   thought.on = true; thought.born = now;
@@ -726,12 +800,11 @@ function hush() {
   thought.on = false;
   thought.last = performance.now();
   thought.el.classList.remove('on');
-  $('#legend').classList.remove('thinking');
 }
 
 // Say something from a pool, perhaps.
-function react(pool, chance = 1, urgent = false) {
-  return Math.random() < chance && speak(pick(LINES[pool]), { urgent });
+function react(pool, chance = 1, urgent = false, extra = null) {
+  return Math.random() < chance && !mute && !still && speak(pick(LINES[pool], extra), { urgent });
 }
 
 function think(dt, now) {
@@ -753,7 +826,6 @@ function think(dt, now) {
   if (pointer.inside && onEye(pointer.x, pointer.y) && now - pointer.seen > 3800 && now - pointer.seen < 9000 && now - mind.stared > 60000) { mind.stared = now; react('stare', 0.8); return; }
   if (now < mind.next) return;
   // An unprompted thought. Talkative keys have them more often.
-  const v = (eye.p.voice - MUTE) / (1 - MUTE);
   let ok;
   if (lids.asleep) ok = react('dream', 0.7);
   else if (mind.greeting) { ok = react(mind.greeting, mind.greeting === 'hello' ? 0.85 : 0.55); mind.greeting = null; }
@@ -761,7 +833,7 @@ function think(dt, now) {
     const pool = [...LINES.musing, ...(night > 0.6 ? LINES.night : night < 0.05 ? LINES.day : []), ...(eye.p.pupil.kind ? LINES.odd : [])];
     ok = speak(pick(pool));
   }
-  mind.next = now + (lids.asleep ? 9000 + 9000 * Math.random() : (ok ? 24000 + 66000 * (1 - v) : 6000) * (0.7 + 0.6 * Math.random()));
+  mind.next = now + (lids.asleep ? 9000 + 9000 * Math.random() : (ok ? museGap() : 6000) * (0.7 + 0.6 * Math.random()));
 }
 
 // ------------------------------------------------------------------ frame
@@ -824,16 +896,16 @@ function frame(now) {
 function almanac() {
   const forced = query.get('sun');
   const elevation = forced !== null && forced !== '' && isFinite(+forced) ? +forced : sunElevation();
-  const sky = skyAt(elevation);
-  night = sky.night;
-  root.style.setProperty('--sky-top', sky.top);
-  root.style.setProperty('--sky-bottom', sky.bottom);
+  const tint = skyAt(elevation);
+  night = tint.night;
+  sunNow = elevation;
+  root.style.setProperty('--sky-top', tint.top);
+  root.style.setProperty('--sky-bottom', tint.bottom);
   const meta = $('meta[name="theme-color"]');
-  if (meta) meta.content = sky.top;
+  if (meta) meta.content = tint.top;
   const el = $('#almanac');
   if (el) {
-    const where = elevation > 0 ? 'above' : 'below';
-    el.textContent = `The sky is Toronto’s. ${torontoTime()} there, sun ${Math.abs(elevation).toFixed(1)}° ${where} the horizon.`;
+    el.textContent = `Toronto, ${torontoTime()}. The sun is ${sunText()}.`;
   }
 }
 
@@ -844,17 +916,18 @@ document.addEventListener('click', async (e) => {
   if (!el) return;
   if (el.dataset.do === 'another') {
     setSeed(freshSeed(), { animate: true, push: true });
-    say('A new key, and a new eye.');
+    say('A new key pair, and a new eye.');
   } else if (el.dataset.do === 'keep') {
     const label = el.textContent;
     try { await navigator.clipboard.writeText(location.href); el.textContent = 'copied'; say('Link copied.'); react('keep', 0.7, true); }
-    catch { el.textContent = 'it is in the address bar'; }
+    catch { el.textContent = 'copy it from the address bar'; }
     setTimeout(() => { el.textContent = label; }, 1800);
   } else if (el.dataset.do === 'still') {
     still = !still;
     el.setAttribute('aria-pressed', String(still));
     say(still ? 'Holding still.' : 'Moving again.');
-    if (still) hush(); else { lids.next = performance.now() + 500; setTimeout(() => react('resume', 0.7), 900); }
+    if (still) { hush(); mind.heldAt = performance.now(); }
+    else { mind.held = (performance.now() - mind.heldAt) / 1000; lids.next = performance.now() + 500; setTimeout(() => react('resume', 0.7), 900); }
   }
 });
 
@@ -904,4 +977,4 @@ window.eye = {
   sleep: () => { lids.active = performance.now() - NAP - 1; },
   get ms() { return perf; },
 };
-console.log('You opened the console, so: eye.text() returns the picture as plain text,\neye.publicKey is the key it was drawn from, eye.lattice is the basis the iris is using,\neye.wear("00") grows the key and the eye from seed 00, and eye.say("…") puts words in its mouth,\nwhich it does not have.\nThe source is not minified. There was nothing to minify it with.');
+console.log('eye.text() returns the picture as plain text. eye.publicKey is the key it was drawn from,\nand eye.lattice is the basis the iris is using. eye.wear("00") grows the key and the eye from seed 00.\neye.say("…"), eye.blink() and eye.sleep() do what they say. The source is not minified.');

@@ -116,7 +116,8 @@ button {
 
 .legend, .almanac { color: var(--dim); font-size: 0.86em; line-height: 1.55; }
 .legend { max-width: 60ch; }
-.legend .fig { color: var(--ink); font-style: italic; margin-right: 1ch; }
+.legend .which span:first-child { color: var(--ink); }
+.legend .slot { display: none; }
 .legend p + p { margin-top: 2px; }
 .legend .act { margin-right: 1.6ch; }
 
@@ -124,19 +125,18 @@ button {
 
 .thought {
   position: absolute; left: 0; top: 0; z-index: 2; margin: 0;
-  width: max-content; max-width: 24ch;
-  font-style: italic; opacity: 0; pointer-events: none;
+  width: max-content; max-width: 34ch;
+  font-style: italic; font-size: 0.9em; line-height: 1.5; opacity: 0; pointer-events: none;
   transition: opacity 0.25s ease;
 }
 .thought.on { opacity: 1; transition: opacity 0.5s ease 0.3s; }
 html:not(.js) .thought { display: none; }
-/* On a narrow screen there is no room for a cloud, so it borrows the caption. */
+/* On a narrow screen there is no room for a cloud, so a slot is kept under the eye. */
 html:not(.wide) .thought {
   top: var(--legend-top, 0px); left: 22px; right: 22px; width: auto; max-width: none;
   text-align: center; color: var(--tint); font-size: 0.86em; line-height: 1.55;
 }
-html:not(.wide) .legend .caption { min-height: 4.65em; transition: opacity 0.3s ease; }
-html:not(.wide) .legend.thinking .caption { opacity: 0; }
+html.js:not(.wide) .legend .slot { display: block; height: 4.65em; }
 
 .noscript { max-width: 38ch; margin: var(--line) 0 0; color: var(--dim); font-style: italic; }
 
@@ -166,6 +166,7 @@ html.wide .cloud {
 html.wide .cloud[data-open] { width: 38ch; }
 html.wide .cloud.roomy[data-open] { width: 46ch; max-width: 46ch; }
 html.wide .cloud:not([data-open]) { z-index: 1; }
+html.wide .cloud.tight .more { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--dim) transparent; padding-right: 1ch; }
 html.wide .cloud.dragging h2 button { cursor: grabbing; }
 html.wide .legend { position: absolute; left: var(--legend-left, 40px); top: var(--legend-top, 80%); }
 html.wide .almanac { position: absolute; right: 28px; bottom: 18px; text-align: right; }
@@ -179,5 +180,6 @@ html.wide .almanac { position: absolute; right: 28px; bottom: 18px; text-align: 
   body { background: none; color: #000; }
   a, .act, .cloud h2 button { color: #000; }
   .js .cloud:not([data-open]) .more { display: block; }
-  html.wide .cloud { position: static; width: auto; transform: none !important; margin: 1em 0; }
+  html.wide .cloud { position: static; width: auto !important; max-width: none !important; transform: none !important; margin: 1em 0; }
+  .cloud .more { max-height: none !important; }
 }

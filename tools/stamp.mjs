@@ -25,12 +25,10 @@ field.resolve();
 const art = field.toString().replace(/^\n+|\n+$/g, '').replace(/--(?=[>!])/g, '~~').replace(/-$/gm, '~');
 const note = [
   '',
-  `  The zeroth eye: ${eye.p.name}, from seed 00.`,
-  '',
-  '  You are reading the source, so you get the picture before anyone else.',
-  '  On every visit the page makes up an ML-KEM-768 key pair and draws the',
-  '  eye out of SHAKE256(public key). Everything that does so is in',
-  '  /assets/js, unminified and hand-written. Start with seed.js and eye.js.',
+  `  This is ${eye.p.name}, the eye of the ML-KEM-768 key grown from seed 00,`,
+  '  as plain text. On each visit the page generates a fresh key pair and',
+  '  draws its eye from SHAKE256(public key). The code is in /assets/js and',
+  '  is not minified. seed.js and eye.js are the place to start.',
   '',
 ].join('\n');
 const path = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'index.html');

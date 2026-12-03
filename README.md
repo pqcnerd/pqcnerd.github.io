@@ -17,7 +17,7 @@ ML-KEM-768 key pair from them (`assets/js/seed.js`):
 
 The page proves the pair works by encapsulating a secret to it and decapsulating it
 again, then forgets the secret half. The key guards nothing, so the seed sits in the
-URL fragment: a link brings the same key and the same eye back, and *another* pushes a
+URL fragment: a link brings the same key and the same eye back, and *new key* pushes a
 history entry, so the back button walks through the eyes you have seen.
 
 **The eye is the key's face.** Everything that varies is read from the stream in a
@@ -44,7 +44,9 @@ poked, and goes to sleep if left alone for a minute and a half.
 
 **The key has a temperament.** Two more values from the stream set how often the eye
 blinks and how much it says. What it says is in `assets/js/lines.js` and arrives as a
-thought cloud. One eye in seven never says anything.
+thought cloud above the eye. Most lines are filled in from measurements taken at that
+moment (its character count, the sun's elevation, how long it slept). One eye in seven
+never says anything.
 
 **The clouds** are signed distance fields joined by smooth minima. The ones without
 words follow streamlines of ideal flow past a cylinder, so the wind goes round the eye
@@ -70,6 +72,7 @@ In the browser, `?sun=-20` forces the sun's elevation (degrees), and the console
 
 ## Layout
 
-- `/`: the eye and the clouds. All copy is in `index.html`; each cloud is a `<section class="cloud">`.
+- `/`: the eye and the clouds. Page copy is in `index.html`; each cloud is a
+  `<section class="cloud">`, and an open one widens until it fits the window.
 - `/gradatim/`, `/voracity-labs/`: placeholders.
 - `assets/fonts/`: IBM Plex Mono, SIL Open Font License (`OFL.txt`).
